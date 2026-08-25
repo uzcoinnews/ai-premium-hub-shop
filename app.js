@@ -407,26 +407,109 @@ document
         };
     });
 
-$("checkout").onclick = () => {
+$("checkout").onclick = async () => {
     if (!state.selected) return;
 
-    const payload = {
-        type: "shop_checkout",
-        product_id: String(state.selected.id),
-        quantity: Number(state.qty),
-        payment: state.pay
-    };
-
-    if (tg?.sendData) {
-        tg.sendData(JSON.stringify(payload));
+    if (!tg || !tg.initData) {
+        alert("Telegram foydalanuvchi ma'lumoti topilmadi.");
         return;
     }
 
-    alert(
-        `Checkout: ${state.selected.name}\n` +
-        `Miqdor: ${state.qty}\n` +
-        `Jami: ${$("total").textContent}`
-    );
+    const button = $("checkout");
+
+    button.disabled = true;
+    button.textContent = "⏳ Xarid qilinmoqda...";
+
+    try {
+        const response = await fetch(
+            API_BASE + "/api/v1/miniapp/checkout",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Telegram-Init-Data": tg.initData
+                },
+                body: JSON.stringify({
+                    product_id: String(state.selected.id),
+                    quantity: Number(state.qty),
+                    payment: state.pay
+                }),
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            let message = "Xarid amalga oshmadi.";
+
+            if (typeof data.detail === "string") {
+                message = data.detail;
+            } else if (
+                data.detail &&
+                data.detail.message
+            ) {
+                message = data.detail.message;
+
+                if (data.detail.required_usd !== undefined) {
+                    message +=
+                        "\n\nKerak: $" +
+                        Number(data.detail.required_usd).toFixed(2);
+
+                    message +=
+                        "\nBalans: $" +
+                        Number(data.detail.balance_usd).toFixed(2);
+                }
+            }
+
+            throw new Error(message);
+        }
+
+        $("balance").textContent =
+            "$" +
+            Number(data.balance_usd || 0).toFixed(2);
+
+        let delivery = "";
+
+        if (Array.isArray(data.items)) {
+            delivery = data.items.join("\n");
+        }
+
+        alert(
+            "✅ Xarid muvaffaqiyatli!\n\n" +
+            "📦 " + data.product_name +
+            "\n" +
+            "🔢 Miqdor: " + data.quantity +
+            "\n" +
+            "💵 Jami: $" +
+            Number(data.total_usd).toFixed(2) +
+            "\n\n" +
+            "📩 Mahsulot:\n" +
+            delivery
+        );
+
+        $("sheet").hidden = true;
+
+        state.selected = null;
+        state.qty = 1;
+
+        await loadBalance();
+
+    } catch (err) {
+        console.error(
+            "Mini App checkout error:",
+            err
+        );
+
+        alert(
+            "❌ " +
+            (err.message || "Xarid amalga oshmadi.")
+        );
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "🛒 Sotib olish";
+    }
 };
 
 $("cartNav").onclick = () => {
