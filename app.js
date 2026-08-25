@@ -1,6 +1,6 @@
 const tg = window.Telegram?.WebApp;
 
-const API_BASE = "https://electrical-rose.ptr.network";
+const API_BASE = "https://62-60-148-147.sslip.io";
 
 if (tg) {
     tg.ready();
