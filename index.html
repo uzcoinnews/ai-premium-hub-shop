@@ -1,1 +1,108 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>AI Premium Hub Shop</title><script src="https://telegram.org/js/telegram-web-app.js"></script><link rel="stylesheet" href="style.css"></head><body><div class="app"><header class="top"><div><div class="brand">AI Premium Hub</div><div class="sub">Premium Shop</div></div><div class="balance">$0.00</div></header><div class="search">🔎 <input id="search" placeholder="Mahsulot qidiring..."></div><main id="products" class="grid"></main><div id="empty" class="empty" hidden>Mahsulot topilmadi.</div><div id="sheet" class="sheet" hidden><div class="sheet-card"><button class="close" id="close">×</button><div id="selected"></div><div class="qty"><button id="minus">−</button><strong id="qty">1</strong><button id="plus">+</button></div><div class="total" id="total">$0.00</div><div class="pay-title">To‘lov usuli</div><div class="pay-grid"><button data-pay="balance">💳 Balans</button><button data-pay="ton">💎 TON</button><button data-pay="usdt">💵 USDT</button><button data-pay="sham">💰 ShamCash</button></div><button class="checkout" id="checkout">🛒 Buyurtmani davom ettirish</button></div></div></div><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<title>AI Premium Hub</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="app">
+
+    <header class="header">
+        <div>
+            <div class="brand">AI Premium Hub</div>
+            <div class="subtitle">Premium Shop</div>
+        </div>
+
+        <div class="balance" id="balance">$0.00</div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-title">🔥 Maxsus takliflar</div>
+        <div class="hero-subtitle">
+            Chegirmalarni o‘tkazib yubormang
+        </div>
+    </section>
+
+    <div class="search">
+        <span>🔎</span>
+        <input id="search"
+               type="text"
+               placeholder="Mahsulot qidiring...">
+    </div>
+
+    <section id="discountSection" class="section">
+        <div class="section-head">
+            <h2>🔥 Chegirmalar</h2>
+            <span id="discountCount"></span>
+        </div>
+        <div id="discounts" class="discount-grid"></div>
+    </section>
+
+    <section class="section">
+        <div class="section-head">
+            <h2>🛍 Barcha mahsulotlar</h2>
+            <span id="productCount"></span>
+        </div>
+
+        <main id="products" class="grid"></main>
+
+        <div id="empty" class="empty" hidden>
+            Mahsulot topilmadi.
+        </div>
+    </section>
+
+    <nav class="bottom-nav">
+        <button class="nav active">🏠<span>Bosh sahifa</span></button>
+        <button class="nav" id="shopNav">🛍<span>Do‘kon</span></button>
+        <button class="nav" id="cartNav">
+            🛒<span>Savat</span>
+            <b id="cartBadge" hidden>0</b>
+        </button>
+        <button class="nav" id="profileNav">👤<span>Profil</span></button>
+    </nav>
+
+</div>
+
+<!-- PRODUCT SHEET -->
+<div id="sheet" class="overlay" hidden>
+    <div class="sheet-card">
+
+        <button class="close" id="close">×</button>
+
+        <div id="selected"></div>
+
+        <div class="qty">
+            <button id="minus">−</button>
+            <strong id="qty">1</strong>
+            <button id="plus">+</button>
+        </div>
+
+        <div class="total-label">Jami</div>
+        <div class="total" id="total">$0.00</div>
+
+        <div class="pay-title">To‘lov usuli</div>
+
+        <div class="pay-grid">
+            <button data-pay="balance">💳 Balans</button>
+            <button data-pay="ton">💎 TON</button>
+            <button data-pay="usdt">💵 USDT</button>
+            <button data-pay="sham">💰 ShamCash</button>
+        </div>
+
+        <button class="checkout" id="checkout">
+            🛒 Sotib olish
+        </button>
+
+    </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
