@@ -1,5 +1,7 @@
 const tg = window.Telegram?.WebApp;
 
+const API_BASE = "https://electrical-rose.ptr.network";
+
 if (tg) {
     tg.ready();
     tg.expand();
@@ -21,6 +23,57 @@ const $ = id => document.getElementById(id);
 
 const money = cents =>
     "$" + (Number(cents || 0) / 100).toFixed(2);
+
+
+async function loadBalance() {
+    const el = document.getElementById("balance");
+
+    if (!el) return;
+
+    if (!tg || !tg.initData) {
+        console.warn("Telegram initData mavjud emas");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            API_BASE + "/api/v1/miniapp/balance",
+            {
+                method: "GET",
+                headers: {
+                    "X-Telegram-Init-Data": tg.initData
+                },
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Balance API HTTP " + response.status
+            );
+        }
+
+        const data = await response.json();
+
+        if (!data.success) {
+            throw new Error("Balance API failed");
+        }
+
+        el.textContent =
+            "$" + Number(data.balance_usd || 0).toFixed(2);
+
+        console.log(
+            "Mini App balance:",
+            data.balance_usd
+        );
+
+    } catch (err) {
+        console.error(
+            "Mini App balance error:",
+            err
+        );
+    }
+}
 
 function icon(name) {
     const n = String(name || "").toLowerCase();
@@ -405,3 +458,17 @@ $("profileNav").onclick = () => {
 setInterval(updateTimers, 1000);
 
 load();
+
+
+// ============================================================
+// MINI APP BALANCE START
+// ============================================================
+
+if (document.readyState === "loading") {
+    document.addEventListener(
+        "DOMContentLoaded",
+        loadBalance
+    );
+} else {
+    loadBalance();
+}
