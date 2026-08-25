@@ -1,1 +1,408 @@
-const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand()}const botName=new URLSearchParams(location.search).get('bot')||'';const state={items:[],selected:null,qty:1,pay:'balance'};const $=id=>document.getElementById(id);const money=c=>'$'+(Number(c||0)/100).toFixed(2);function icon(n){n=(n||'').toLowerCase();if(n.includes('gemini'))return'✨';if(n.includes('canva'))return'🎨';if(n.includes('chatgpt'))return'🤖';if(n.includes('telegram'))return'✈️';if(n.includes('capcut'))return'🎬';return'📦'}function esc(s){return String(s||'').replace(/[&<>'"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[m]))}async function load(){try{state.items=await(await fetch('products.json?'+Date.now())).json()}catch(e){state.items=[]}render()}function render(){const q=$('search').value.trim().toLowerCase(),box=$('products');box.innerHTML='';const rows=state.items.filter(p=>(p.name||'').toLowerCase().includes(q)&&p.active!==false);$('empty').hidden=rows.length>0;for(const p of rows){const c=document.createElement('div');c.className='card';c.innerHTML=`<div class="pic">${p.image_url?`<img src="${esc(p.image_url)}" style="max-width:100%;max-height:100%;object-fit:cover">`:icon(p.name)}</div><div class="body"><div class="name">${esc(p.name)}</div><div class="price">${money(p.sell_price_cents)}</div><div class="stock">Stock: ${p.stock==null?'∞':p.stock}</div><button class="buy ${p.in_stock?'':'disabled'}">${p.in_stock?'Tanlash':'Tugagan'}</button></div>`;c.querySelector('.buy').onclick=()=>open(p);box.appendChild(c)}}function open(p){state.selected=p;state.qty=1;state.pay='balance';$('selected').innerHTML=`<div class="selected-name">${esc(p.name)}</div><div class="selected-price">${money(p.sell_price_cents)} / dona</div>`;document.querySelectorAll('.pay-grid button').forEach(x=>x.classList.toggle('active',x.dataset.pay==='balance'));$('sheet').hidden=false;update()}function update(){const max=state.selected?.stock==null?99:Number(state.selected?.stock||1);state.qty=Math.max(1,Math.min(state.qty,max));$('qty').textContent=state.qty;$('total').textContent=money(Number(state.selected?.sell_price_cents||0)*state.qty)}$('search').oninput=render;$('close').onclick=()=>$('sheet').hidden=true;$('minus').onclick=()=>{state.qty--;update()};$('plus').onclick=()=>{state.qty++;update()};document.querySelectorAll('.pay-grid button').forEach(b=>b.onclick=()=>{state.pay=b.dataset.pay;document.querySelectorAll('.pay-grid button').forEach(x=>x.classList.toggle('active',x===b))});$('checkout').onclick=()=>{if(!state.selected)return;const payload=`mini_${String(state.selected.id)}_${state.qty}_${state.pay}`;if(botName&&tg?.openTelegramLink){tg.openTelegramLink(`https://t.me/${botName}?start=${encodeURIComponent(payload)}`);return}if(tg?.sendData){tg.sendData(JSON.stringify({type:'shop_checkout',product_id:String(state.selected.id),quantity:state.qty,payment:state.pay}));return}alert(payload)};load();
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+    tg.ready();
+    tg.expand();
+
+    try {
+        tg.setHeaderColor("#0b1220");
+        tg.setBackgroundColor("#0b1220");
+    } catch (_) {}
+}
+
+const state = {
+    items: [],
+    selected: null,
+    qty: 1,
+    pay: "balance",
+    cart: []
+};
+
+const $ = id => document.getElementById(id);
+
+const money = cents =>
+    "$" + (Number(cents || 0) / 100).toFixed(2);
+
+function icon(name) {
+    const n = String(name || "").toLowerCase();
+
+    if (n.includes("gemini")) return "✨";
+    if (n.includes("canva")) return "🎨";
+    if (n.includes("chatgpt")) return "🤖";
+    if (n.includes("telegram")) return "✈️";
+    if (n.includes("capcut")) return "🎬";
+    if (n.includes("outlook") || n.includes("hotmail")) return "✉️";
+
+    return "📦";
+}
+
+function esc(s) {
+    return String(s || "").replace(/[&<>'"]/g, m => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "'": "&#39;",
+        '"': "&quot;"
+    }[m]));
+}
+
+function activeDiscount(p) {
+    if (!p.discount_active) return false;
+
+    const now = Date.now();
+    const start = Date.parse(p.discount_start);
+    const end = Date.parse(p.discount_end);
+
+    return !isNaN(start) &&
+           !isNaN(end) &&
+           now >= start &&
+           now < end;
+}
+
+function currentPrice(p) {
+    return activeDiscount(p)
+        ? Number(p.discount_price_cents)
+        : Number(p.sell_price_cents);
+}
+
+function discountPercent(p) {
+    const oldPrice = Number(p.sell_price_cents);
+    const newPrice = Number(p.discount_price_cents);
+
+    if (!oldPrice || !newPrice || newPrice >= oldPrice) {
+        return 0;
+    }
+
+    return Math.round((oldPrice - newPrice) * 100 / oldPrice);
+}
+
+function countdown(end) {
+    const ms = Date.parse(end) - Date.now();
+
+    if (ms <= 0) {
+        return "Tugadi";
+    }
+
+    const total = Math.floor(ms / 1000);
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+
+    if (d > 0) {
+        return `${d} kun ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function productImage(p) {
+    if (p.image_url) {
+        return `<img src="${esc(p.image_url)}"
+                     alt=""
+                     loading="lazy">`;
+    }
+
+    return `<div class="emoji-pic">${icon(p.name)}</div>`;
+}
+
+function card(p, discount = false) {
+    const sale = activeDiscount(p);
+    const price = currentPrice(p);
+    const percent = discountPercent(p);
+
+    const old = sale
+        ? `<span class="old-price">${money(p.sell_price_cents)}</span>`
+        : "";
+
+    const badge = sale
+        ? `<span class="sale-badge">-${percent}%</span>`
+        : "";
+
+    const timer = sale
+        ? `<div class="timer"
+                data-end="${esc(p.discount_end)}">
+                ⏳ ${countdown(p.discount_end)}
+           </div>`
+        : "";
+
+    return `
+        <article class="${discount ? "discount-card" : "card"}"
+                 data-id="${esc(p.id)}">
+
+            <div class="pic">
+                ${badge}
+                ${productImage(p)}
+            </div>
+
+            <div class="card-body">
+                <div class="name">${esc(p.name)}</div>
+
+                <div class="price-row">
+                    ${old}
+                    <span class="${sale ? "sale-price" : "price"}">
+                        ${money(price)}
+                    </span>
+                </div>
+
+                ${timer}
+
+                <div class="stock">
+                    ${p.stock == null ? "∞ mavjud" :
+                      p.stock > 0 ? `${p.stock} ta mavjud` : "Tugagan"}
+                </div>
+
+                <button class="buy ${p.in_stock ? "" : "disabled"}">
+                    ${p.in_stock ? "Tanlash" : "Tugagan"}
+                </button>
+            </div>
+        </article>
+    `;
+}
+
+function bindCards(container) {
+    container.querySelectorAll(".card,.discount-card").forEach(el => {
+        const p = state.items.find(
+            x => String(x.id) === String(el.dataset.id)
+        );
+
+        const btn = el.querySelector(".buy");
+
+        if (p && btn && p.in_stock) {
+            btn.onclick = () => openProduct(p);
+        }
+    });
+}
+
+function render() {
+    const q = $("search").value.trim().toLowerCase();
+
+    const rows = state.items.filter(p =>
+        p.active !== false &&
+        String(p.name || "").toLowerCase().includes(q)
+    );
+
+    const discounts = rows.filter(activeDiscount);
+    const normal = rows;
+
+    $("discountCount").textContent =
+        discounts.length ? `${discounts.length} ta` : "";
+
+    $("productCount").textContent =
+        `${rows.length} ta`;
+
+    $("discounts").innerHTML = discounts.length
+        ? discounts.map(p => card(p, true)).join("")
+        : `<div class="no-discount">
+               Hozircha maxsus chegirma yo‘q
+           </div>`;
+
+    $("products").innerHTML =
+        normal.length
+        ? normal.map(p => card(p)).join("")
+        : "";
+
+    $("empty").hidden = normal.length > 0;
+
+    bindCards($("discounts"));
+    bindCards($("products"));
+}
+
+function openProduct(p) {
+    state.selected = p;
+    state.qty = 1;
+    state.pay = "balance";
+
+    const sale = activeDiscount(p);
+    const price = currentPrice(p);
+    const percent = discountPercent(p);
+
+    $("selected").innerHTML = `
+        <div class="selected-image">
+            ${productImage(p)}
+        </div>
+
+        <div class="selected-name">
+            ${esc(p.name)}
+        </div>
+
+        <div class="selected-price">
+            ${sale
+                ? `<span class="old-price">${money(p.sell_price_cents)}</span>
+                   <b class="sale-price">${money(price)}</b>
+                   <span class="sale-mini">-${percent}%</span>`
+                : `<b>${money(price)}</b>`
+            }
+        </div>
+
+        ${sale
+            ? `<div class="selected-timer">
+                   ⏳ Chegirma tugashiga
+                   <strong>${countdown(p.discount_end)}</strong>
+               </div>`
+            : ""
+        }
+    `;
+
+    document
+        .querySelectorAll(".pay-grid button")
+        .forEach(x => x.classList.toggle(
+            "active",
+            x.dataset.pay === "balance"
+        ));
+
+    $("sheet").hidden = false;
+
+    update();
+}
+
+function update() {
+    if (!state.selected) return;
+
+    const max =
+        state.selected.stock == null
+        ? 99
+        : Math.max(1, Number(state.selected.stock));
+
+    state.qty = Math.max(
+        1,
+        Math.min(state.qty, max)
+    );
+
+    $("qty").textContent = state.qty;
+
+    $("total").textContent =
+        money(currentPrice(state.selected) * state.qty);
+}
+
+async function load() {
+    try {
+        const response = await fetch(
+            "products.json?" + Date.now(),
+            { cache: "no-store" }
+        );
+
+        state.items = await response.json();
+
+    } catch (e) {
+        console.error(e);
+        state.items = [];
+    }
+
+    render();
+}
+
+function updateTimers() {
+    document.querySelectorAll(".timer").forEach(el => {
+        const end = el.dataset.end;
+
+        if (Date.parse(end) <= Date.now()) {
+            el.textContent = "⏳ Tugadi";
+        } else {
+            el.textContent = "⏳ " + countdown(end);
+        }
+    });
+
+    if (state.selected &&
+        activeDiscount(state.selected) === false &&
+        state.selected.discount_active) {
+
+        state.selected.discount_active = false;
+
+        const selectedPrice =
+            currentPrice(state.selected);
+
+        $("selected").querySelector(".selected-timer")
+            ?.remove();
+
+        $("total").textContent =
+            money(selectedPrice * state.qty);
+
+        render();
+    }
+}
+
+$("search").oninput = render;
+
+$("close").onclick = () => {
+    $("sheet").hidden = true;
+};
+
+$("minus").onclick = () => {
+    state.qty--;
+    update();
+};
+
+$("plus").onclick = () => {
+    state.qty++;
+    update();
+};
+
+document
+    .querySelectorAll(".pay-grid button")
+    .forEach(btn => {
+        btn.onclick = () => {
+            state.pay = btn.dataset.pay;
+
+            document
+                .querySelectorAll(".pay-grid button")
+                .forEach(x =>
+                    x.classList.toggle(
+                        "active",
+                        x === btn
+                    )
+                );
+        };
+    });
+
+$("checkout").onclick = () => {
+    if (!state.selected) return;
+
+    const payload = {
+        type: "shop_checkout",
+        product_id: String(state.selected.id),
+        quantity: Number(state.qty),
+        payment: state.pay
+    };
+
+    if (tg?.sendData) {
+        tg.sendData(JSON.stringify(payload));
+        return;
+    }
+
+    alert(
+        `Checkout: ${state.selected.name}\n` +
+        `Miqdor: ${state.qty}\n` +
+        `Jami: ${$("total").textContent}`
+    );
+};
+
+$("cartNav").onclick = () => {
+    if (!state.selected) {
+        alert("Mahsulotni tanlang.");
+        return;
+    }
+
+    $("sheet").hidden = false;
+};
+
+$("shopNav").onclick = () => {
+    window.scrollTo({
+        top: document.body.scrollHeight,
+        behavior: "smooth"
+    });
+};
+
+$("profileNav").onclick = () => {
+    if (tg?.showPopup) {
+        tg.showPopup({
+            title: "Profil",
+            message: "Balans va buyurtmalar Telegram bot orqali boshqariladi.",
+            buttons: [{type: "ok"}]
+        });
+    }
+};
+
+setInterval(updateTimers, 1000);
+
+load();
