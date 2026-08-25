@@ -25,7 +25,24 @@ const money = cents =>
     "$" + (Number(cents || 0) / 100).toFixed(2);
 
 
-async function loadBalance() {
+async 
+function updateCartBadge() {
+    const badge = $("cartBadge");
+
+    if (!badge) return;
+
+    const count = Array.isArray(state.cart)
+        ? state.cart.reduce(
+            (sum, item) => sum + Number(item.quantity || 1),
+            0
+        )
+        : 0;
+
+    badge.textContent = count;
+    badge.hidden = count <= 0;
+}
+
+function loadBalance() {
     const el = document.getElementById("balance");
 
     if (!el) return;
@@ -484,7 +501,21 @@ async function performCheckout() {
             Number(data.balance_usd || 0).toFixed(2);
 
         const items = Array.isArray(data.items)
-            ? data.items.join("\n")
+            ? data.items.map(item => {
+                if (typeof item === "string") {
+                    return item;
+                }
+
+                if (item && item.activation_link) {
+                    return "🔗 " + item.activation_link;
+                }
+
+                if (item && item.key) {
+                    return "🔑 " + item.key;
+                }
+
+                return JSON.stringify(item);
+            }).join("\n")
             : "";
 
         document.getElementById("balance").textContent =
@@ -552,12 +583,27 @@ if (document.readyState !== "loading") {
 }
 
 $("cartNav").onclick = () => {
-    if (!state.selected) {
-        alert("Mahsulotni tanlang.");
+    if (!state.cart || !state.cart.length) {
+        alert(
+            "🛒 SAVAT\n\n" +
+            "Savat hozircha bo‘sh."
+        );
         return;
     }
 
-    $("sheet").hidden = false;
+    let text = "🛒 SAVAT\n\n";
+
+    state.cart.forEach((item, index) => {
+        text +=
+            (index + 1) +
+            ". " +
+            item.name +
+            " × " +
+            item.quantity +
+            "\n";
+    });
+
+    alert(text);
 };
 
 $("shopNav").onclick = () => {
@@ -567,14 +613,52 @@ $("shopNav").onclick = () => {
     });
 };
 
-$("profileNav").onclick = () => {
-    if (tg?.showPopup) {
-        tg.showPopup({
-            title: "Profil",
-            message: "Balans va buyurtmalar Telegram bot orqali boshqariladi.",
-            buttons: [{type: "ok"}]
-        });
+$("profileNav").onclick = async () => {
+    const name =
+        tg?.initDataUnsafe?.user?.first_name ||
+        "Foydalanuvchi";
+
+    const username =
+        tg?.initDataUnsafe?.user?.username
+            ? "@" + tg.initDataUnsafe.user.username
+            : "Username mavjud emas";
+
+    let balance = $("balance")?.textContent || "$0.00";
+
+    try {
+        if (tg?.initData) {
+            const response = await fetch(
+                API_BASE + "/api/v1/miniapp/balance",
+                {
+                    headers: {
+                        "X-Telegram-Init-Data": tg.initData
+                    },
+                    cache: "no-store"
+                }
+            );
+
+            if (response.ok) {
+                const data = await response.json();
+
+                if (data.success) {
+                    balance =
+                        "$" +
+                        Number(data.balance_usd || 0).toFixed(2);
+
+                    $("balance").textContent = balance;
+                }
+            }
+        }
+    } catch (e) {
+        console.error("Profile balance:", e);
     }
+
+    alert(
+        "👤 PROFIL\n\n" +
+        "👋 " + name + "\n" +
+        "🔹 " + username + "\n\n" +
+        "💳 Balans: " + balance
+    );
 };
 
 setInterval(updateTimers, 1000);
