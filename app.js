@@ -3,7 +3,6 @@ const tg = window.Telegram?.WebApp;
 if (tg) {
     tg.ready();
     tg.expand();
-
     try {
         tg.setHeaderColor("#0b1220");
         tg.setBackgroundColor("#0b1220");
