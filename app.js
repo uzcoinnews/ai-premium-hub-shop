@@ -407,20 +407,38 @@ document
         };
     });
 
-$("checkout").onclick = async () => {
-    if (!state.selected) return;
-
-    if (!tg || !tg.initData) {
-        alert("Telegram foydalanuvchi ma'lumoti topilmadi.");
+async function performCheckout() {
+    if (!state.selected) {
+        alert("Avval mahsulotni tanlang.");
         return;
     }
 
-    const button = $("checkout");
+    if (!tg || !tg.initData) {
+        alert("❌ Telegram ma'lumoti topilmadi. Mini App'ni Telegram ichidan oching.");
+        return;
+    }
+
+    const button = document.getElementById("checkout");
+
+    if (!button) {
+        alert("❌ Sotib olish tugmasi topilmadi.");
+        return;
+    }
 
     button.disabled = true;
     button.textContent = "⏳ Xarid qilinmoqda...";
 
     try {
+        console.log("CHECKOUT START");
+
+        const payload = {
+            product_id: String(state.selected.id),
+            quantity: Number(state.qty),
+            payment: String(state.pay || "balance")
+        };
+
+        console.log("CHECKOUT PAYLOAD:", payload);
+
         const response = await fetch(
             API_BASE + "/api/v1/miniapp/checkout",
             {
@@ -429,26 +447,23 @@ $("checkout").onclick = async () => {
                     "Content-Type": "application/json",
                     "X-Telegram-Init-Data": tg.initData
                 },
-                body: JSON.stringify({
-                    product_id: String(state.selected.id),
-                    quantity: Number(state.qty),
-                    payment: state.pay
-                }),
+                body: JSON.stringify(payload),
                 cache: "no-store"
             }
         );
 
+        console.log("CHECKOUT HTTP:", response.status);
+
         const data = await response.json();
+
+        console.log("CHECKOUT RESPONSE:", data);
 
         if (!response.ok || !data.success) {
             let message = "Xarid amalga oshmadi.";
 
             if (typeof data.detail === "string") {
                 message = data.detail;
-            } else if (
-                data.detail &&
-                data.detail.message
-            ) {
+            } else if (data.detail?.message) {
                 message = data.detail.message;
 
                 if (data.detail.required_usd !== undefined) {
@@ -465,18 +480,18 @@ $("checkout").onclick = async () => {
             throw new Error(message);
         }
 
-        $("balance").textContent =
-            "$" +
+        const newBalance =
             Number(data.balance_usd || 0).toFixed(2);
 
-        let delivery = "";
+        const items = Array.isArray(data.items)
+            ? data.items.join("\n")
+            : "";
 
-        if (Array.isArray(data.items)) {
-            delivery = data.items.join("\n");
-        }
+        document.getElementById("balance").textContent =
+            "$" + newBalance;
 
         alert(
-            "✅ Xarid muvaffaqiyatli!\n\n" +
+            "✅ XARID MUVAFFAQIYATLI!\n\n" +
             "📦 " + data.product_name +
             "\n" +
             "🔢 Miqdor: " + data.quantity +
@@ -484,11 +499,14 @@ $("checkout").onclick = async () => {
             "💵 Jami: $" +
             Number(data.total_usd).toFixed(2) +
             "\n\n" +
-            "📩 Mahsulot:\n" +
-            delivery
+            "📩 MAHSULOT:\n" +
+            items +
+            "\n\n" +
+            "💳 Qoldiq: $" +
+            newBalance
         );
 
-        $("sheet").hidden = true;
+        document.getElementById("sheet").hidden = true;
 
         state.selected = null;
         state.qty = 1;
@@ -496,21 +514,42 @@ $("checkout").onclick = async () => {
         await loadBalance();
 
     } catch (err) {
-        console.error(
-            "Mini App checkout error:",
-            err
-        );
+        console.error("CHECKOUT ERROR:", err);
 
         alert(
-            "❌ " +
-            (err.message || "Xarid amalga oshmadi.")
+            "❌ XARID XATOSI\n\n" +
+            (err?.message || String(err))
         );
 
     } finally {
         button.disabled = false;
         button.textContent = "🛒 Sotib olish";
     }
-};
+}
+
+
+function bindCheckoutButton() {
+    const button = document.getElementById("checkout");
+
+    if (!button) {
+        console.error("CHECKOUT BUTTON NOT FOUND");
+        return;
+    }
+
+    button.onclick = performCheckout;
+
+    console.log("CHECKOUT BUTTON READY");
+}
+
+
+document.addEventListener(
+    "DOMContentLoaded",
+    bindCheckoutButton
+);
+
+if (document.readyState !== "loading") {
+    bindCheckoutButton();
+}
 
 $("cartNav").onclick = () => {
     if (!state.selected) {
